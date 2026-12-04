@@ -2,13 +2,13 @@
 
 Weatherly is a city weather app that displays current temperature, wind speed, and weather conditions in a responsive interface. Search for a city or choose a popular destination. Weather and geocoding data are provided by [Open-Meteo](https://open-meteo.com/). I created this app to apply my knowledge of API's and http requests and also learn AI assisted programming by using GitHub Copilot for creating the frontend.
 
-![Weatherly's initial screen with the city search field, popular city shortcuts, and empty-state illustration](docs/weather-app-empty-state.png)
+![Weatherly's home screen with the sun-and-cloud search icon, popular city shortcuts, and empty-state illustration](docs/weather-app-empty-state.png)
 
 The initial view invites users to search for a city or choose one of the popular destinations.
 
-![Weatherly showing London's current conditions: 9°C, overcast skies, and 13.3 km/h wind](docs/weather-app.png)
+![Weatherly's nighttime result for London, with local time, temperature, next-hour precipitation chance, and detailed readings](docs/weather-app.png)
 
-The results view shows the selected city, current temperature, weather condition, and wind speed.
+The results card adapts to the city's local day or night. It shows current conditions, today's high and low, the chance of rain or snow in the next hour, and details such as humidity, wind gusts, visibility, cloud cover, sunrise, and sunset.
 
 ## Requirements
 

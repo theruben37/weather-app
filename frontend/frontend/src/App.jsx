@@ -3,6 +3,7 @@ import './App.css'
 
 const API_URL = 'http://localhost:5000/api/weather'
 const QUICK_CITIES = ['London', 'Tokyo', 'New York', 'Reykjavik']
+const WIND_DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
 function getWeatherInfo(code) {
   if (code === 0) return { label: 'Clear sky', icon: 'sun', theme: 'sunny' }
@@ -19,7 +20,7 @@ function getWeatherInfo(code) {
   return { label: 'Conditions unavailable', icon: 'cloud', theme: 'default' }
 }
 
-function WeatherIcon({ type, className = '' }) {
+function WeatherIcon({ type, isNight, className = '' }) {
   return (
     <svg
       aria-hidden="true"
@@ -27,18 +28,25 @@ function WeatherIcon({ type, className = '' }) {
       fill="none"
       viewBox="0 0 160 160"
     >
-      {type === 'sun' && (
+      {type === 'sun' && !isNight && (
         <g className="weather-icon__sun">
           <circle cx="80" cy="80" r="28" />
           <path d="M80 12v18m0 100v18M12 80h18m100 0h18M32 32l13 13m70 70 13 13m0-96-13 13m-70 70-13 13" />
         </g>
       )}
+      {type === 'sun' && isNight && (
+        <path className="weather-icon__moon" d="M111 104a38 38 0 0 1-55-55 42 42 0 1 0 55 55Z" />
+      )}
       {type === 'partly-cloudy' && (
         <>
-          <g className="weather-icon__sun weather-icon__sun--small">
-            <circle cx="103" cy="53" r="23" />
-            <path d="M103 10v12m0 62v12M60 53h12m62 0h12m-73-30 9 9m44 44 9 9m0-62-9 9m-44 44-9 9" />
-          </g>
+          {isNight ? (
+            <path className="weather-icon__moon" d="M131 58a24 24 0 0 1-35-35 27 27 0 1 0 35 35Z" />
+          ) : (
+            <g className="weather-icon__sun weather-icon__sun--small">
+              <circle cx="103" cy="53" r="23" />
+              <path d="M103 10v12m0 62v12M60 53h12m62 0h12m-73-30 9 9m44 44 9 9m0-62-9 9m-44 44-9 9" />
+            </g>
+          )}
           <path className="weather-icon__cloud" d="M39 119h75a22 22 0 0 0 1-44 36 36 0 0 0-68-5A25 25 0 0 0 39 119Z" />
         </>
       )}
@@ -70,15 +78,6 @@ function WeatherIcon({ type, className = '' }) {
   )
 }
 
-function SearchIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-      <circle cx="10.8" cy="10.8" r="6.8" />
-      <path d="m16 16 4 4" />
-    </svg>
-  )
-}
-
 function ArrowIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
@@ -87,59 +86,116 @@ function ArrowIcon() {
   )
 }
 
-function WindIcon() {
+function SunEventIcon({ rising }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 28 28" fill="none">
-      <path d="M4 9h15a3 3 0 1 0-3-3M3 14h20a3 3 0 1 1-3 3M5 19h10a3 3 0 1 1-3 3" />
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <path d="M3 17h18M5 21h14M7 17a5 5 0 0 1 10 0M3 12l2 2m14 0 2-2" />
+      <path d={rising ? 'M12 9V3m-3 3 3-3 3 3' : 'M12 3v6m-3-3 3 3 3-3'} />
     </svg>
   )
 }
 
+function formatReading(value, unit, precision = 0) {
+  if (!Number.isFinite(value)) return '—'
+  return Number(value.toFixed(precision)) + unit
+}
+
+function formatTime(seconds, timeZone) {
+  if (!Number.isFinite(seconds) || !timeZone) return null
+
+  try {
+    return new Intl.DateTimeFormat('en', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone,
+    }).format(seconds * 1000)
+  } catch (error) {
+    if (error instanceof RangeError) return null
+    throw error
+  }
+}
+
 function WeatherCard({ weather }) {
   const info = getWeatherInfo(weather.weathercode)
+  const isNight = weather.is_day === 0
+  const period = { 0: 'Night', 1: 'Day' }[weather.is_day] ?? 'Current conditions'
+  const localTime = formatTime(weather.search_time, weather.timezone)
+  const sunrise = formatTime(weather.sunrise, weather.timezone)
+  const sunset = formatTime(weather.sunset, weather.timezone)
+  const wind = formatReading(weather.windspeed, ' km/h', 1)
+  const direction = WIND_DIRECTIONS[Math.round(weather.wind_direction / 45) % WIND_DIRECTIONS.length]
+  const windReading = Number.isFinite(weather.windspeed) && Number.isFinite(weather.wind_direction) && direction
+    ? direction + ' ' + wind
+    : wind
 
   return (
-    <section className={`weather-card weather-card--${info.theme}`} aria-label="Current weather">
+    <section
+      className={`weather-card weather-card--${isNight ? 'night' : info.theme}`}
+      aria-label="Current weather"
+    >
       <div className="weather-card__topline">
         <div>
-          <p className="weather-card__eyebrow">CURRENT CONDITIONS</p>
-          <h2 className="weather-card__location">
-            {weather.city}
-            {weather.country && <span>, {weather.country}</span>}
-          </h2>
+          <h2 className="weather-card__location">{weather.city}</h2>
+          {weather.country && <p className="weather-card__country">{weather.country}</p>}
         </div>
-        <span className="weather-card__live">
-          <span aria-hidden="true" />
-          Right now
-        </span>
+        <p className="weather-card__local-time">
+          <strong>{period}</strong>
+          {localTime && <span>{localTime} local time</span>}
+        </p>
       </div>
 
       <div className="weather-card__main">
-        <div className="weather-card__temperature">
-          <p className="weather-card__condition">{info.label}</p>
-          <p className="weather-card__degrees">
-            {Math.round(weather.temp)}
-            <span>°</span>
+        <div>
+          <p className="weather-card__degrees">{formatReading(weather.temp, '°C')}</p>
+          <p className="weather-card__feels-like">
+            Feels like <strong>{formatReading(weather.feels_like, '°C')}</strong>
           </p>
-          <p className="weather-card__unit">Celsius</p>
+          <p className="weather-card__condition">{info.label}</p>
+          <p className="weather-card__range">
+            High {formatReading(weather.high, '°')}
+            <span aria-hidden="true"> · </span>
+            Low {formatReading(weather.low, '°')}
+          </p>
         </div>
         <div className="weather-card__art" aria-hidden="true">
-          <span className="weather-card__glow" />
-          <WeatherIcon type={info.icon} className="weather-icon" />
+          <WeatherIcon type={info.icon} isNight={isNight} className="weather-icon" />
         </div>
       </div>
 
-      <div className="weather-card__divider" />
+      <p className="weather-card__rain-chance">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+          <path d="M3 13a9 9 0 0 1 18 0H3Zm9 0v5a2 2 0 0 0 4 0M12 4V3" />
+        </svg>
+        <span>Chance of rain or snow in the next hour</span>
+        <strong>{formatReading(weather.precipitation_chance, '%')}</strong>
+      </p>
 
-      <div className="weather-card__details">
-        <div className="weather-detail">
-          <span className="weather-detail__icon"><WindIcon /></span>
-          <span className="weather-detail__copy">
-            <span className="weather-detail__label">Wind speed</span>
-            <span className="weather-detail__value">{weather.windspeed} <small>km/h</small></span>
-          </span>
+      <dl className="weather-card__details">
+        <div>
+          <dt>Humidity</dt>
+          <dd>{formatReading(weather.humidity, '%')}</dd>
         </div>
-        <p className="weather-card__note">A snapshot of the weather in your city.</p>
+        <div>
+          <dt>Wind</dt>
+          <dd>
+            {windReading}
+            <span className="weather-card__gusts">Gusts {formatReading(weather.gusts, ' km/h', 1)}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Visibility</dt>
+          <dd>{formatReading((weather.visibility_m ?? NaN) / 1000, ' km', 1)}</dd>
+        </div>
+        <div>
+          <dt>Cloud cover</dt>
+          <dd>{formatReading(weather.cloud_cover, '%')}</dd>
+        </div>
+      </dl>
+
+      <div className="weather-card__daylight">
+        <span><SunEventIcon rising /> Sunrise <strong>{sunrise ?? '—'}</strong></span>
+        <span><SunEventIcon /> Sunset <strong>{sunset ?? '—'}</strong></span>
       </div>
     </section>
   )
@@ -205,8 +261,6 @@ function App() {
     searchCity(city)
   }
 
-  const theme = weather ? getWeatherInfo(weather.weathercode).theme : 'default'
-
   return (
     <div className="app-shell">
       <div className="page-decoration" aria-hidden="true" />
@@ -232,7 +286,9 @@ function App() {
         <section className="search-panel" aria-label="Search for a city">
           <form className="search-form" onSubmit={handleSubmit}>
             <label className="sr-only" htmlFor="city-search">City name</label>
-            <span className="search-form__icon"><SearchIcon /></span>
+            <span className="search-form__icon">
+              <img src="/favicon.svg" width="24" height="24" alt="" />
+            </span>
             <input
               autoComplete="off"
               id="city-search"
@@ -265,7 +321,7 @@ function App() {
           </div>
         </section>
 
-        <section className={`weather-area weather-area--${theme}`} aria-live="polite">
+        <section className="weather-area" aria-live="polite">
           {weather ? (
             <WeatherCard weather={weather} />
           ) : loading ? (
